@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Earnioo - Click & Earn</title>
+<style>
+body { font-family: Arial; text-align:center; padding:20px; background:#f4f4f4; }
+.container { max-width:400px; margin:auto; background:#fff; padding:20px; border-radius:10px; box-shadow:0 0 10px rgba(0,0,0,0.2);}
+button { padding:15px; font-size:18px; border:none; border-radius:8px; cursor:pointer; margin:10px 0;}
+button:disabled { background:#ccc; cursor:not-allowed;}
+.ad-box { margin:20px 0; background:#ddd; height:90px; line-height:90px; color:#333;}
+</style>
+</head>
+<body>
+
+<div class="container">
+<h2>Welcome to Earnioo</h2>
+<p>Sign in with Google to start earning!</p>
+
+<button onclick="googleLogin()">Login with Google</button>
+<p id="user"></p>
+
+<hr>
+
+<p>Clicks: <span id="clickCount">0</span></p>
+<button id="cpcBtn" onclick="addClick()">Click CPC Ad</button>
+
+<div class="ad-box">Banner Ad Here</div>
+
+<div id="rewardAd" style="display:none; margin:20px 0;">
+<p><strong>Rewarded Ad Unlocked!</strong></p>
+<div class="ad-box">Rewarded Video Ad</div>
+<button onclick="hideRewardAd()">Close Ad</button>
+</div>
+
+<button onclick="triggerPopUnder()">Open Pop-Under Ad</button>
+
+<hr>
+
+<h3>Withdraw Earnings</h3>
+<form onsubmit="sendWithdrawal(event)">
+<input type="text" placeholder="Your Crypto Wallet" id="wallet" required>
+<input type="number" placeholder="Amount ($25-$500)" id="amount" required>
+<button type="submit">Withdraw</button>
+</form>
+</div>
+
+<!-- Firebase SDKs -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js";
+import { getAnalytics } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-analytics.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-auth.js";
+import { getFirestore, doc, setDoc, updateDoc, increment, collection, addDoc } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
+
+// ----- Firebase Config -----
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  projectId: "YOUR_PROJECT",
+  storageBucket: "YOUR_PROJECT.appspot.com",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId: "YOUR_APP_ID",
+  measurementId: "YOUR_MEASUREMENT_ID"
+};
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+const analytics = getAnalytics(app);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const provider = new GoogleAuthProvider();
+
+// ----- Google Login -----
+function googleLogin() {
+  signInWithPopup(auth, provider)
+    .then((result) => {
+      const user = result.user;
+      document.getElementById('user').innerText = `Logged in: ${user.displayName}`;
+      setDoc(doc(db, "users", user.uid), {
+        name: user.displayName,
+        email: user.email,
+        clicks:0,
+        earnings:0
+      }, {merge:true});
+    })
+    .catch(console.error);
+}
+
+// ----- CPC Click Tracking -----
+let clicks = 0;
+async function addClick() {
+  const user = auth.currentUser;
+  if(!user){ alert("Login first!"); return; }
+  clicks++;
+  document.getElementById('clickCount').innerText = clicks;
+  await updateDoc(doc(db, "users", user.uid), {clicks: increment(1)});
+  if(clicks % 10 === 0){ document.getElementById('rewardAd').style.display='block'; }
+}
+
+// ----- Rewarded Ad -----
+function hideRewardAd(){ document.getElementById('rewardAd').style.display='none'; }
+
+// ----- Pop-Under Ad -----
+function triggerPopUnder(){ window.open('https://example.com','_blank'); }
+
+// ----- Withdrawal -----
+async function sendWithdrawal(e){
+  e.preventDefault();
+  const wallet=document.getElementById('wallet').value;
+  const amount=parseFloat(document.getElementById('amount').value);
+  if(amount<25){ alert("Minimum withdrawal $25"); return; }
+  if(amount>500){ alert("Maximum withdrawal $500"); return; }
+  const user = auth.currentUser;
+  if(!user){ alert("Login first!"); return; }
+  await addDoc(collection(db, "withdrawals"), {
+    uid:user.uid, name:user.displayName, email:user.email,
+    wallet:wallet, amount:amount, timestamp:Date.now()
+  });
+  alert("Withdrawal request sent!");
+}
+
+// ----- Basic AI Detection -----
+let lastClickTime=0;
+document.getElementById('cpcBtn').addEventListener('click',()=>{
+  const now = Date.now();
+  if(now - lastClickTime < 1000){ alert("Bot detected! Slow down."); }
+  lastClickTime = now;
+});
+</script>
+</body>
+</html>
